@@ -1,0 +1,79 @@
+# Home Assistant Config: MQTT Sensors & Automations
+# Place the MQTT sensor configurations in your configuration.yaml or mqtt.yaml.
+
+mqtt:
+  sensor:
+    # 1. Apparent/Active Power Sensor
+    - name: "Smart Energy Monitor Power"
+      unique_id: "energy_monitor_power_node1"
+      state_topic: "home/energy/node1"
+      value_template: "{{ value_json.apparent_w | float }}"
+      unit_of_measurement: "W"
+      device_class: "power"
+      state_class: "measurement"
+      icon: "mdi:flash"
+
+    # 2. RMS Current Sensor
+    - name: "Smart Energy Monitor Current"
+      unique_id: "energy_monitor_current_node1"
+      state_topic: "home/energy/node1"
+      value_template: "{{ value_json.Irms | float }}"
+      unit_of_measurement: "A"
+      device_class: "current"
+      state_class: "measurement"
+      icon: "mdi:current-ac"
+
+    # 3. Cumulative Energy Sensor (Compatible with HA Energy Dashboard)
+    - name: "Smart Energy Monitor Energy Total"
+      unique_id: "energy_monitor_wh_total_node1"
+      state_topic: "home/energy/node1"
+      # Convert Wh from ESP32 to kWh for standard Home Assistant Energy Dashboard integration
+      value_template: "{{ (value_json.wh_total | float) / 1000.0 }}"
+      unit_of_measurement: "kWh"
+      device_class: "energy"
+      state_class: "total_increasing"
+      icon: "mdi:lightning-bolt"
+
+    # 4. Total Cost Sensor
+    - name: "Smart Energy Monitor Cumulative Cost"
+      unique_id: "energy_monitor_cost_node1"
+      state_topic: "home/energy/node1"
+      value_template: "{{ value_json.cost_inr | float }}"
+      unit_of_measurement: "INR"
+      icon: "mdi:currency-inr"
+
+    # 5. Overload Alert Sensor
+    - name: "Smart Energy Monitor Alert Status"
+      unique_id: "energy_monitor_alert_node1"
+      state_topic: "home/energy/node1"
+      value_template: "{{ 'ON' if value_json.alert == true else 'OFF' }}"
+      icon: "mdi:alert-circle"
+
+# --- AUTOMATIONS CONFIGURATION ---
+# Add this section to your automations.yaml to trigger alert notifications 
+# when high standby loads are detected during sleeping hours (e.g. 12 AM to 5 AM).
+
+- id: "energy_monitor_standby_overnight_alert"
+  alias: "Energy Monitor - High Standby Overnight Alert"
+  description: "Triggers a notification if active power remains above 120W for 30 minutes between midnight and 5 AM, suggesting appliances (like AC or geyser) were left running."
+  trigger:
+    - platform: numeric_state
+      entity_id: sensor.smart_energy_monitor_power
+      above: 120.0
+      for:
+        minutes: 30
+  condition:
+    - condition: time
+      after: "00:00:00"
+      before: "05:00:00"
+  action:
+    - service: persistent_notification.create
+      data:
+        title: "Energy Watchdog Alert"
+        message: "High standby power draw ({{ states('sensor.smart_energy_monitor_power') }} W) detected overnight for over 30 minutes! Check if AC, TV, or Geyser was left switched ON."
+        notification_id: "overnight_standby_warning"
+    # Optional: If configured, send a mobile phone push notification via companion app
+    # - service: notify.notify
+    #   data:
+      #   message: "High standby power draw overnight! Current Load: {{ states('sensor.smart_energy_monitor_power') }} W"
+  mode: single

@@ -93,9 +93,6 @@ def main():
     use_gui = not args.no_dashboard
     if use_gui:
         try:
-            import matplotlib
-            # Avoid UI loop blocking
-            matplotlib.use('TkAgg') # Use standard Tkinter backend for cross-platform interactive plots
             from dashboard import Dashboard
             dashboard_instance = Dashboard()
         except Exception as e:
